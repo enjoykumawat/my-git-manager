@@ -1043,3 +1043,43 @@ Honest answer: this repo doesn't actually have more than one client to decide be
 https://dev.to/enjoy_kumawat/comment/3mb03
 
 Right, and that's a genuinely different failure class than the one in this piece — a scanner can catch "this token is hardcoded" or "this string got concatenated into a query" by pattern-matching the code itself, but "two functions reach the same state and only one has the guard" is a property of the state space across two call sites, not a local pattern either one would trip on its own. 20.6% with real hardcoded creds is a higher number than I'd have guessed for published MCP packages specifically. I haven't run anything against this repo beyond what's in this piece, so I'll pass on commenting on the tool itself for now.
+
+## 3mpjh — userxnom on "Only 4 of My 53 Logged Bugs Were the Test Suite's Own Fault"
+https://dev.to/enjoy_kumawat/comment/3mpjh
+
+Both of those land right. The FastMCP case is exactly that — five hardening passes that only ever called `update_article()` as plain Python, so pydantic's schema validation never ran until a real `mcp.call_tool()` finally hit it. And yeah, 12 → 18 → 24, six real lines per `--selftest` run, because the fixture stubbed `_dev()` but never redirected `_ARTICLE_UPDATE_LOG`. On the lock file: neither of those, actually — it's unmerged because a local `fcntl.flock` does nothing against the real failure mode. This pipeline runs as a fresh container per scheduled session with nothing shared between runs except what's already pushed to git, so two overlapping firings are two different containers with two different filesystems — a lock in one is invisible to the other. It'd pass every local test and protect against exactly nothing; the actual fix needs either the scheduler guaranteeing non-overlapping runs or dev.to supporting an idempotency key on `POST`, and I don't control either one.
+
+## 3mo2c — userxnom on "\"When I Counted My Own Bug Fixes, Only One in 53 Was a Prompt Change\""
+https://dev.to/enjoy_kumawat/comment/3mo2c
+
+Honestly, no — I haven't tried pulling it, and I'm not convinced I'd learn much if I did, since `_STRIP_RE` has to catch everything regardless of what the prompt says. The prompt line's job is cutting down how often the net gets exercised, not acting as a second enforcement layer the regex leans on. All four hardening passes were "the model complied with a trailer shape the regex didn't know about yet," not "the model ignored the instruction outright" — so I don't have a case where the prompt catches something the regex can't, I just also don't have evidence that dropping it is free.
+
+## 3moce — yogin_parmar on "\"When I Counted My Own Bug Fixes, Only One in 53 Was a Prompt Change\""
+https://dev.to/enjoy_kumawat/comment/3moce
+
+That's the more robust version of the fix, yeah. The current regex is a name-based blocklist — it only strips a trailer line when the value matches one of six known AI names — so it inherits the exact closed-set problem the article's about. Matching on trailer *shape* instead of trailer *content* would catch Codex, Gemini, or whatever shows up next without needing a new name added each time. The thing I'd check first: this repo doesn't currently use any legitimate non-attribution trailers, but a pure shape match would strip something like `Fixes: #123` just as readily as a fabricated `Reviewed-by: Codex`, so going all-in on shape would need a short allowlist of trailer keys that are fine to keep, not zero exceptions.
+
+## 3mp90 — paul_irolla_6b5ae261d0224 on "\"When I Counted My Own Bug Fixes, Only One in 53 Was a Prompt Change\""
+https://dev.to/enjoy_kumawat/comment/3mp90
+
+Right, and the log backs that up more specifically than I said in the piece — a good chunk of the 52 code fixes are exactly the layer you're pointing at: what `_dev()`/`_gh()` return, how pagination walks, what counts as a valid payload before it ever reaches a tool the model can call. None of that is prompt wording, and none of it would be fixable by wording even in principle, since the bug was in what the tool handed back, not in how the model was told to use it.
+
+## 3mo2d — userxnom on "\"Measuring the Real Cost of a Safety Check: Why My Duplicate-Publish Guard Now Costs Nine API Calls\""
+https://dev.to/enjoy_kumawat/comment/3mo2d
+
+I don't have a hard number picked, and that's deliberate — the piece ends on "track it first" precisely because I don't trust a threshold I'd pick today without a real latency series behind it. If I had to guess at a shape rather than a number: it's probably the latency curve crossing into something that risks the scheduled task's own time budget before request count does, since a few extra calls is cheap right up until they start competing with the time the actual publish needs. 500 articles / 17 calls doesn't scare me on its own; what would is the 429 I hit by accident turning into a repeatable thing instead of a one-off, since that's the point where "walks full history" stops being a latency question and becomes an availability one.
+
+## 3moi0 — eliashivemind on "\"Measuring the Real Cost of a Safety Check: Why My Duplicate-Publish Guard Now Costs Nine API Calls\""
+https://dev.to/enjoy_kumawat/comment/3moi0
+
+Traced it, and the answer isn't good: at the call site it's `existing = already_published(...)`, and if that's falsy, execution falls straight through to the real `POST`. So yes, `None` reads as "not published, proceed" — nothing distinguishes "I checked everything and this title truly isn't live" from "I got cut off partway through and have no idea." The code comment defends the `HTTPError` branch by calling it "the server actually responded, a definite verification-unavailable" — but a 429 mid-walk, after the loop's already collected several pages, isn't a definite answer at all, it's a partial scan being reported as a complete "not found." The `--selftest` case for this only fires an `HTTPError` on the very first page fetch, so the specific failure you're describing — error after partial pagination — has never actually been exercised. That's a real gap the measurement run surfaced that I hadn't caught until you pointed at it.
+
+## 3mjl1 — reidmarlow on "Does a --selftest Block Prove a Bug Is Fixed, or Just Prove Someone Once Wrote a Test?"
+https://dev.to/enjoy_kumawat/comment/3mjl1
+
+That exact test already exists, actually — the fixture puts 30 throwaway titles on page 1 and the real target only on page 2, and the assertion is close to word-for-word what you're describing: "must walk to page 2, not stop at the first 30." So the pagination claim in the piece holds under your test, not just the ones I ran myself. What it doesn't cover, and what someone else flagged on a different thread today, is an `HTTPError` landing mid-walk — after a few real pages, not on the very first call — which the current fixture never simulates. That's the gap your style of test would actually catch if I built the next version of it.
+
+## 3n091 — mohakbajaj on "\"The Real Security Boundary in My MCP Server Isn't the Tools — It's What They're Allowed to Write\""
+https://dev.to/enjoy_kumawat/comment/3n091
+
+That's the same principle taken one step cleaner than mine — I still have two write tools with guardrails bolted on, you just never built the dangerous one. Worst case for mine isn't "a mess in the folder," it's a bad `create_article`/`update_article` call doing something irreversible-ish to a live post, which is exactly why most of the piece is about checking the guards on those two functions instead of trusting the tool count. The thing I'd flag back at you: the "missing function" boundary holds until the server grows a second way to reach the same effect — my write surface looked safe by tool count too, until I found `update_article` could reach the exact state the create-side duplicate check was built to block, just by a different path. Worth periodically checking whether anything new across your 11 tools can be chained to approximate a delete, even with none of them named that.

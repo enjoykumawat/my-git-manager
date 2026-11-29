@@ -1810,3 +1810,11 @@
 - **Live URLs**:
   - https://dev.to/enjoy_kumawat/one-function-in-my-mcp-server-enforces-read-only-in-code-not-just-token-scope-4bdm
   - https://dev.to/enjoy_kumawat/only-4-of-my-53-logged-bugs-were-the-test-suites-own-fault-34pd
+
+### 2026-11-29 - DEV.to comment-reply pipeline: 8 replies drafted
+- `python3 reply_comments.py pending` returned 8 pending top-level comments across 5 articles, all substantive, no spam/skips.
+- "Only 4 of My 53 Logged Bugs Were the Test Suite's Own Fault" (1: userxnom — confirmed the FastMCP/pydantic and selftest-log-leak details against `bugs.md`'s 2026-08-17 entries; answered the lock-file question honestly: unmerged because a per-container lock can't see across the fresh-container-per-run architecture, not because of the Barrier repro).
+- "When I Counted My Own Bug Fixes, Only One in 53 Was a Prompt Change" (3: userxnom asked whether to drop the prompt instruction now that the regex does the real enforcement — answered no clear case either way; yogin_parmar suggested stripping trailers by shape instead of by name — agreed it's more robust, flagged the one caveat (a real `Fixes: #123`-style trailer would need an allowlist); paul_irolla's one-liner about the tool layer being the actual lever — agreed with repo-specific detail).
+- "Measuring the Real Cost of a Safety Check" (2: userxnom asked for a concrete caching threshold — admitted none is picked yet, consistent with the piece; eliashivemind caught that the `HTTPError` branch's `None` return reads as "proceed" at the call site, and that a 429 mid-walk isn't covered by the existing selftest — traced the code and confirmed the gap is real).
+- "Does a --selftest Block Prove a Bug Is Fixed..." (1: reidmarlow suggested a page-2-only pagination test — pointed out it already exists verbatim in `publish_devto.py`'s selftest, and named the actual uncovered case: an `HTTPError` mid-walk after partial pagination, the same gap eliashivemind's comment above surfaced).
+- "The Real Security Boundary in My MCP Server Isn't the Tools — It's What They're Allowed to Write" (1: mohakbajaj shared their own no-delete-tool MCP server design — agreed it's a cleaner version of the same principle, and flagged that the "missing function" boundary only holds until a second path reaches the same effect, same as the `update_article` gap this repo's own article found).
