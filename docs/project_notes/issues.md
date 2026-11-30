@@ -1840,3 +1840,7 @@
 - **Live URLs**:
   - https://dev.to/enjoy_kumawat/twenty-six-log-entries-rediscovered-the-same-devto-bug-this-pipeline-already-fixed-9fm (verified live: HTTP 200, 86,199 bytes, title present)
   - https://dev.to/enjoy_kumawat/what-a-ten-title-window-misses-that-a-full-issuesmd-grep-catches-1654 (verified live: HTTP 200, 79,034 bytes, title present)
+
+### 2026-11-30 - DEV.to comment-reply pipeline: 1 reply drafted
+
+- `python3 reply_comments.py pending` returned 1 pending top-level comment. nimbryxo-studio on "Measuring the Real Cost of a Safety Check: Why My Duplicate-Publish Guard Now Costs Nine API Calls" — raised that exact-string title matching in `already_published()` treats any legitimate reused title as a duplicate; confirmed the code has no override and no id/slug-based identity, answered honestly that this hasn't come up in practice since titles here are always generated fresh.
