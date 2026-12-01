@@ -1870,3 +1870,7 @@
 - **New file**: `scripts/score_trending.py` (added to `key_facts.md`'s Project Files table).
 - **Live URL**:
   - https://dev.to/enjoy_kumawat/move-the-arithmetic-out-of-the-model-before-it-writes-a-single-word-2d5o (verified live: HTTP 200, 83,728 bytes, title present)
+
+### 2026-12-01 - DEV.to comment-reply pipeline: 1 reply drafted
+
+- `python3 reply_comments.py pending` returned 1 pending top-level comment. coldboothq on "A Skill I Never Invoked Overruled My CLAUDE.md Anyway" — raised that real-world precedence conflicts are often CLAUDE.md drift rather than a skill actually outranking it, and suggested a `git ls-files`/`grep` staleness check plus `/doctor`'s prompt-audit; replied noting the article's own test used freshly written files (no drift involved) so a different mechanism was at play, agreed the drift check is a real gap in the test setup, stayed noncommittal on the linked video (disclosed as the commenter's own channel).
