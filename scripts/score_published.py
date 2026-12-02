@@ -24,6 +24,8 @@ from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import devto_fetch  # noqa: E402
 
 
 def load_env():
@@ -46,33 +48,20 @@ def score(article):
 
 
 def all_published(key, per_page=30):
-    """Every published article's {tags, reactions, comments, title, url},
-    walked page by page the same way scripts/list_all_published_titles.py
-    does (bugs.md 2026-08-04: a single per_page call silently truncates)."""
-    out = []
-    page = 1
-    while True:
-        req = urllib.request.Request(
-            f"https://dev.to/api/articles/me/published?per_page={per_page}&page={page}"
-        )
-        req.add_header("api-key", key)
-        req.add_header("User-Agent", "Mozilla/5.0")
-        try:
-            batch = json.load(urllib.request.urlopen(req, timeout=30))
-        except urllib.error.HTTPError as e:
-            raise RuntimeError(f"dev.to API error {e.code}: {e.read().decode()[:400]}") from e
-        if not batch:
-            break
-        for a in batch:
-            out.append({
-                "title": a["title"],
-                "url": a.get("url"),
-                "tags": a.get("tag_list") or [],
-                "reactions": a.get("positive_reactions_count", 0),
-                "comments": a.get("comments_count", 0),
-            })
-        page += 1
-    return out
+    """Every published article's {tags, reactions, comments, title, url}.
+
+    Used to retype the same page-walk loop list_all_published_titles.py
+    already had (bugs.md 2026-08-04: a single per_page call silently
+    truncates) instead of importing it. Now calls the one shared walk in
+    devto_fetch.walk_published() — see that module's docstring for why
+    retyping it a fourth time stopped being worth it (2026-12-02)."""
+    return [{
+        "title": a["title"],
+        "url": a.get("url"),
+        "tags": a.get("tag_list") or [],
+        "reactions": a.get("positive_reactions_count", 0),
+        "comments": a.get("comments_count", 0),
+    } for a in devto_fetch.walk_published(key, per_page=per_page)]
 
 
 def score_by_tag(articles):

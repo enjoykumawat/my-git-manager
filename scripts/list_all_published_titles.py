@@ -17,6 +17,8 @@ import json, os, sys, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import devto_fetch  # noqa: E402
 
 
 def load_env():
@@ -36,25 +38,13 @@ def load_env():
 
 def all_published_titles(key, per_page=30):
     """Every published article {title, published_at, url}, oldest call risk
-    (a single per_page=N request) fully walked via the `page` param."""
-    titles = []
-    page = 1
-    while True:
-        req = urllib.request.Request(
-            f"https://dev.to/api/articles/me/published?per_page={per_page}&page={page}"
-        )
-        req.add_header("api-key", key)
-        req.add_header("User-Agent", "Mozilla/5.0")
-        try:
-            batch = json.load(urllib.request.urlopen(req, timeout=30))
-        except urllib.error.HTTPError as e:
-            raise RuntimeError(f"dev.to API error {e.code}: {e.read().decode()[:400]}") from e
-        if not batch:
-            break
-        titles.extend({"title": a["title"], "published_at": a["published_at"], "url": a["url"]}
-                       for a in batch)
-        page += 1
-    return titles
+    (a single per_page=N request) fully walked via the `page` param.
+
+    The walk itself now lives in devto_fetch.walk_published() — see that
+    module's docstring for why (2026-12-02: this was one of four
+    independent copies of the identical loop in this repo)."""
+    return [{"title": a["title"], "published_at": a["published_at"], "url": a["url"]}
+            for a in devto_fetch.walk_published(key, per_page=per_page)]
 
 
 def main():
