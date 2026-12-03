@@ -1093,3 +1093,13 @@ Right, and that's the exact mechanism — `already_published()` does `a.get("tit
 https://dev.to/enjoy_kumawat/comment/3n5ba
 
 Worth separating from what I actually ran, though: case-c used two files I'd just written fresh, with no drift between them, so the skill didn't win because `CLAUDE.md` was stale — it won because its `description` matched and got freshly loaded into context, which is a different mechanism than the "the file names something that doesn't exist anymore" case you're describing. That said, the `git ls-files`/`grep` smell test is a real check my setup doesn't run at all, and it would catch a class of bug this experiment can't: a rule that's still "winning" precedence while describing a repo that's moved on. I haven't run `/doctor`'s prompt-audit against my own `CLAUDE.md`, so I can't vouch for how consistently it catches that — no opinion on the video, just the drift point.
+
+## 3ncpn — ontomato on "Three Checks Stand Between My MCP Server and a Silent Stale Overwrite"
+https://dev.to/enjoy_kumawat/comment/3ncpn
+
+That's a real hole and you're right about where it is — `expected_fingerprint` is just an optional kwarg on the same `confirm=True` call today, so "I previewed and approved this" and "I meant to force a write without previewing" are indistinguishable at the boundary; both just omit the argument. Right now there's no separately-named force path, so I can't actually tell the server "this omission is deliberate" versus "this caller forgot." Making the fingerprint required on confirm and carving out a distinct force call is the correct shape for closing that — don't have it built yet, but I don't have a counterargument either.
+
+## 3nd45 — sandscale on "Three Checks Stand Between My MCP Server and a Silent Stale Overwrite"
+https://dev.to/enjoy_kumawat/comment/3nd45
+
+Agreed on the required-fingerprint-plus-separate-force-path part, same as I said to the comment above yours. The article-id binding is the sharper catch, though, and it's a gap I hadn't considered: `_article_fingerprint()` only hashes `title`/`body_markdown`, nothing that ties the hash to which article it came from. Two different articles with identical title and body would preview to the same fingerprint today, and nothing in `update_article` checks that the fingerprint you're confirming against was ever taken from *this* `article_id`. On the second door — draft-then-publish routing through the same duplicate-title guard — that one's already closed, it's what the second half of the piece is about; the gap I haven't closed is the TOCTOU window between the confirm-time re-fetch and the actual write, which is a different race than either of yours.
