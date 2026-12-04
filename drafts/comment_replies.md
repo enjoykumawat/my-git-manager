@@ -1103,3 +1103,13 @@ That's a real hole and you're right about where it is — `expected_fingerprint`
 https://dev.to/enjoy_kumawat/comment/3nd45
 
 Agreed on the required-fingerprint-plus-separate-force-path part, same as I said to the comment above yours. The article-id binding is the sharper catch, though, and it's a gap I hadn't considered: `_article_fingerprint()` only hashes `title`/`body_markdown`, nothing that ties the hash to which article it came from. Two different articles with identical title and body would preview to the same fingerprint today, and nothing in `update_article` checks that the fingerprint you're confirming against was ever taken from *this* `article_id`. On the second door — draft-then-publish routing through the same duplicate-title guard — that one's already closed, it's what the second half of the piece is about; the gap I haven't closed is the TOCTOU window between the confirm-time re-fetch and the actual write, which is a different race than either of yours.
+
+## 3ngk5 — tthanh2k6 on "Eight Tools, One Real API Bill, and No Counter Anywhere in Between"
+https://dev.to/enjoy_kumawat/comment/3ngk5
+
+That's a sharper instrument than what I actually built — I measured call count (500 calls, zero limit), not cost per call. `server.py` has no logging of any kind right now, so even with the counter I sketched in place, I'd still miss your exact failure shape: one call coming back huge instead of many calls repeating. A JSONL line with `durationMs`/`responseChars` per call is cheaper to ship than the counter too, no state to track across calls, just append and grep later. I'd probably land that before the counter, not after.
+
+## 3niig — techblendconsult on "Where Do My Sandboxed Agent's MCP Tool Calls Actually Exit the Network?"
+https://dev.to/enjoy_kumawat/comment/3niig
+
+Fair, and it's the same gap a couple of other comments have caught on different posts here — the network boundary is real, I checked it rather than assumed it, but the credential behind it isn't scoped to match. `GITHUB_TOKEN` in this repo is still `repo, user`, full write access across everything my account can reach, not narrowed down to the three read-only GitHub calls this server actually makes, and `DEV_TO_API` is a single standing key with no expiry either. The proxy enforces where a call can go, not whether the arguments on that call make sense, so a bad call with weird arguments still gets forwarded through to whichever API the token can reach. I'll pass on CoreLink for now, no multi-tenant or trading surface here that needs per-tool brokered tokens, but the underlying point is right: network scoping and credential scoping are two different problems, and the credential half is still wide open in this repo.
