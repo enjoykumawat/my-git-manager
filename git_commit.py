@@ -152,13 +152,17 @@ if not diff.strip():
     print("Nothing staged. Run `git add` first.")
     raise SystemExit(1)
 
-# claude -p takes the prompt as a single argv element (see below). The OS
-# caps total argv+environ size (getconf ARG_MAX; 2 MiB on this machine) —
-# a large enough staged diff (a lockfile regen, a big refactor, a vendored
-# file) blows past it with a raw, uncaught OSError: none of this script's
-# three except clauses below is OSError. Bound it before building the
-# argv and fail through this script's own convention instead.
-_MAX_DIFF_BYTES = 200_000
+# claude -p takes the prompt as a single argv element (see below). The
+# 200_000-byte bound chosen here on 2026-08-11 was measured against the
+# wrong OS ceiling: it compared against total ARG_MAX (2 MiB), but Linux
+# separately caps a single argv *string* at MAX_ARG_STRLEN (32 * PAGE_SIZE
+# -- 131_072 bytes on this sandbox's 4 KiB pages), well below that. A
+# diff in the 131_072-199_999 gap passed the old check and still blew up
+# with a raw, uncaught OSError: none of this script's three except clauses
+# below is OSError. 100_000 is comfortably under the real, smaller
+# ceiling (verified live by bisection -- 131_071 bytes execs fine, 131_072
+# raises OSError). See docs/project_notes/bugs.md 2026-08-11 and 2026-12-05.
+_MAX_DIFF_BYTES = 100_000
 if len(diff.encode()) > _MAX_DIFF_BYTES:
     print(
         f"Staged diff is {len(diff.encode())} bytes, over the "

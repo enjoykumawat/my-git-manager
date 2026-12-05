@@ -186,7 +186,14 @@ _STRIP_PATTERNS = [
 ]
 _STRIP_RE = re.compile("|".join(_STRIP_PATTERNS), re.IGNORECASE)
 
-_MAX_CLAUDE_ARG_BYTES = 200_000
+# 200_000 (chosen 2026-08-11 as "comfortably under" the 2 MiB total
+# ARG_MAX) was the wrong ceiling to measure against. Linux caps a single
+# argv *string* at MAX_ARG_STRLEN (32 * PAGE_SIZE — 131_072 bytes on this
+# sandbox's 4 KiB pages), separately from and far below total ARG_MAX, and
+# `full` is exactly one argv string. Verified live by bisection: 131_071
+# bytes execs fine, 131_072 raises OSError. 100_000 is comfortably under
+# that real, smaller ceiling. See docs/project_notes/bugs.md 2026-12-05.
+_MAX_CLAUDE_ARG_BYTES = 100_000
 
 # subprocess.check_output with no env= kwarg hands the child the FULL
 # parent environment — including GITHUB_TOKEN (repo+user scope, full write)
@@ -207,11 +214,13 @@ def _claude_subprocess_env():
 def _claude(prompt: str, system: str = None) -> str:
     full = (system + "\n\n" + prompt) if system else prompt
     # Same argv-size ceiling as git_commit.py's twin call: claude -p takes
-    # the prompt as one argv element, and the OS caps total argv+environ
-    # size (2 MiB via getconf ARG_MAX on this machine). A large enough diff
-    # passed to generate_commit_message crashes with an uncaught OSError —
-    # none of the except clauses below is OSError. See
-    # docs/project_notes/bugs.md 2026-08-11.
+    # the prompt as one argv element, and Linux caps a single argv string
+    # at MAX_ARG_STRLEN — a smaller, separate limit from total ARG_MAX (see
+    # _MAX_CLAUDE_ARG_BYTES above; the 2026-08-11 fix bounded against the
+    # wrong one of the two). A large enough diff passed to
+    # generate_commit_message crashes with an uncaught OSError — none of
+    # the except clauses below is OSError. See
+    # docs/project_notes/bugs.md 2026-08-11 and 2026-12-05.
     if len(full.encode()) > _MAX_CLAUDE_ARG_BYTES:
         return f"ERROR: prompt is {len(full.encode())} bytes, over the {_MAX_CLAUDE_ARG_BYTES}-byte claude -p argv limit."
     try:
@@ -1031,6 +1040,22 @@ if __name__ == "__main__":
         result = _claude(_oversized)
         assert result.startswith("ERROR:") and "argv limit" in result, (
             "an oversized prompt must fail through the ERROR: convention, not reach subprocess"
+        )
+
+        # The old 200_000-byte bound sat *above* Linux's real MAX_ARG_STRLEN
+        # ceiling (131_072 bytes on 4 KiB pages), so a prompt in the
+        # 131_072-199_999 gap passed that check and still crashed with the
+        # exact uncaught OSError the fix was built to prevent — undetected
+        # by the old selftest, which only ever probed above its own bound.
+        # See docs/project_notes/bugs.md 2026-12-05.
+        _gap_sized = "x" * 150_000
+        assert len(_gap_sized.encode()) > _MAX_CLAUDE_ARG_BYTES, (
+            "this case only tests anything if 150_000 is still above the current bound"
+        )
+        _gap_result = _claude(_gap_sized)
+        assert _gap_result.startswith("ERROR:") and "argv limit" in _gap_result, (
+            "a prompt inside the old bound's blind gap must still fail through "
+            f"the ERROR: convention, not reach subprocess: got {_gap_result!r}"
         )
 
         # load_env() was the one sibling among four (publish_devto.py,
