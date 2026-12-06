@@ -318,11 +318,21 @@ def get_repo_stats(repo: str) -> dict:
     # Same 95-field raw response as list_repos, a different 7-field cut: this tool
     # answers "how healthy does this one repo look right now," not "which repo is
     # this," so watchers/open_issues earn their place here where they wouldn't above.
+    #
+    # `watchers_count` is NOT people watching the repo for notifications — GitHub's
+    # own REST API docs (docs.github.com/en/rest/activity/watching, "Watching versus
+    # starring") say plainly that `watchers`, `watchers_count`, and `stargazers_count`
+    # all three mean "people who starred it"; the actual watcher count is
+    # `subscribers_count`. This tool returned `watchers_count` under the key
+    # "watchers" for months — a second, mislabeled copy of `stars` — and nothing
+    # caught it because no caller ever compares this read-only output against the
+    # real watch count shown on the repo's own GitHub page. See docs/project_notes/
+    # bugs.md 2026-12-06.
     return {
         "name": r["name"],
         "stars": r["stargazers_count"],
         "forks": r["forks_count"],
-        "watchers": r["watchers_count"],
+        "watchers": r.get("subscribers_count", r["watchers_count"]),
         "open_issues": r["open_issues_count"],
         "language": r.get("language"),
         "description": r.get("description"),
