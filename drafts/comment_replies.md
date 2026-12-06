@@ -1113,3 +1113,8 @@ That's a sharper instrument than what I actually built — I measured call count
 https://dev.to/enjoy_kumawat/comment/3niig
 
 Fair, and it's the same gap a couple of other comments have caught on different posts here — the network boundary is real, I checked it rather than assumed it, but the credential behind it isn't scoped to match. `GITHUB_TOKEN` in this repo is still `repo, user`, full write access across everything my account can reach, not narrowed down to the three read-only GitHub calls this server actually makes, and `DEV_TO_API` is a single standing key with no expiry either. The proxy enforces where a call can go, not whether the arguments on that call make sense, so a bad call with weird arguments still gets forwarded through to whichever API the token can reach. I'll pass on CoreLink for now, no multi-tenant or trading surface here that needs per-tool brokered tokens, but the underlying point is right: network scoping and credential scoping are two different problems, and the credential half is still wide open in this repo.
+
+## 3nnn1 — ar9avg on "Richer Docstrings Didn't Change Which Tool My Agent Picked"
+https://dev.to/enjoy_kumawat/comment/3nnn1
+
+Right, and `get_article_stats` vs `list_articles` is actually the pair I'd reach for to build that case — "how'd my last post do" could plausibly route to either if the docstrings didn't make clear one needs an id you don't have yet. I'd have to invent the overlap to test it, though, since none of my eight tools actually compete for the same request today; that's the gap between what I ran and what you're describing. Stubbing in a near-duplicate tool to force that ambiguity is the next version of this experiment, not a rerun of this one.

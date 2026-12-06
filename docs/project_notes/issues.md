@@ -2004,3 +2004,8 @@
 - **Code changes**: `server.py` — `_MAX_CLAUDE_ARG_BYTES` lowered 200,000 → 100,000, comment corrected to cite `MAX_ARG_STRLEN` instead of `ARG_MAX`, new `--selftest` regression case for the old blind gap. `git_commit.py` — `_MAX_DIFF_BYTES` lowered 200,000 → 100,000, same comment correction (its pre-existing module-top-level selftest-coverage gap, noted 2026-08-11, not fixed here). `docs/project_notes/bugs.md` — new entry.
 - **Live URL**:
   - https://dev.to/enjoy_kumawat/my-safety-check-passed-a-payload-the-kernel-still-rejected-30k3 (verified live: HTTP 200, 94,996 bytes, title present)
+
+### 2026-12-06 - DEV.to comment-reply pipeline: 1 reply drafted
+
+- Session started with `HEAD` detached 6 commits ahead of `main`/`origin/main` (`febd3bc`, the `MAX_ARG_STRLEN` fix chain including the 2026-12-05 article and its own "draft replies for 2 new dev.to comments" commit) — all 6 already correctly authored as `Enjoy Kumawat <ekumawat54@gmail.com>`, never pushed. Confirmed `d3b60ae..febd3bc` was a pure fast-forward (`git merge --ff-only`), no divergence, then pushed — recovered, nothing lost.
+- 1 pending top-level comment found. "Richer Docstrings Didn't Change Which Tool My Agent Picked" (1 comment: ar9avg, arguing the 15/15 result reflects low ambiguity rather than docstring quality, since each scenario had exactly one correct tool, and that overlapping tools like `get_article_stats`/`list_articles` would be the real test of whether terse docstrings break; reply agreed, named that exact pair as the candidate overlap, and noted it would have to be a stubbed-in near-duplicate tool rather than a rerun of the real two, since none of this repo's eight tools actually compete for the same request today). No spam/skips this run.
