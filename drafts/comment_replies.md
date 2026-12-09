@@ -1118,3 +1118,13 @@ Fair, and it's the same gap a couple of other comments have caught on different 
 https://dev.to/enjoy_kumawat/comment/3nnn1
 
 Right, and `get_article_stats` vs `list_articles` is actually the pair I'd reach for to build that case — "how'd my last post do" could plausibly route to either if the docstrings didn't make clear one needs an id you don't have yet. I'd have to invent the overlap to test it, though, since none of my eight tools actually compete for the same request today; that's the gap between what I ran and what you're describing. Stubbing in a near-duplicate tool to force that ambiguity is the next version of this experiment, not a rerun of this one.
+
+## 3o14m — ar9avg on "A Read-Only Tool Can Be Wrong for Months Before Anyone Notices"
+https://dev.to/enjoy_kumawat/comment/3o14m
+
+That's a real gap in what I shipped, not just a nice-to-have — right now the only coverage is a unit test against a stubbed response (`fake_gh` returning hand-picked numbers), which proves the field-mapping logic is right but can't catch a renamed or aliased field upstream, since nothing in that test ever talks to the real API. My own repo doesn't help either as a live fixture: stars/watchers/subscribers are all near zero on `my-git-manager`, so a live call against it would pass even if I'd reverted the fix by accident, same way it hid the original bug for months. Pinning a known repo with actually-distinct counts and asserting the fields in CI is a cheap, durable way to close that — I don't have it, and it's a better target than re-auditing docstrings by hand since it'd catch the next upstream rename too.
+
+## 3o64g — x1y1co on "No Tool in My MCP Server Checks Who's Calling It, Local or Remote"
+https://dev.to/enjoy_kumawat/comment/3o64g
+
+That's a fair thing to flag, and it's actually outside what the piece got to — it stops at "the transport argument is the only switch and nothing downstream checks who's calling," it doesn't get as far as what a partial mitigation like binding to localhost would or wouldn't buy. This server has only ever run as stdio, so I haven't tested the streamable-http path at all, Origin validation included. Worth being explicit that binding to 127.0.0.1 isn't the same claim as "only I can reach it" — thanks for naming the DNS-rebinding case specifically, that's going on the list of things to actually implement (Origin check, not just a bind address) before I'd consider flipping that one line.
