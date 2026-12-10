@@ -21,6 +21,7 @@ Reads DEV_TO_API from .env next to this script (or the environment).
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -33,16 +34,26 @@ ME = "enjoy_kumawat"
 DEFAULT_TAGS = ("ai", "llm", "mcp", "claudecode", "agents", "productivity")
 
 
-def fetch_tag(tag, key, top=7, per_page=20):
+def fetch_tag(tag, key, top=7, per_page=20, max_429_retries=3, retry_delay=35):
+    """Same rapid-sequential-requests-trip-the-rate-limit shape as
+    devto_fetch.walk_published (docs/project_notes/issues.md 2026-12-10):
+    6 tags fetched back to back with no delay 429s reliably. Retry a 429
+    in place instead of raising."""
     req = urllib.request.Request(
         f"https://dev.to/api/articles?tag={tag}&top={top}&per_page={per_page}"
     )
     req.add_header("api-key", key)
     req.add_header("User-Agent", "Mozilla/5.0")
-    try:
-        return json.load(urllib.request.urlopen(req, timeout=30))
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(f"dev.to API error {e.code}: {e.read().decode()[:400]}") from e
+    attempt = 0
+    while True:
+        try:
+            return json.load(urllib.request.urlopen(req, timeout=30))
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt < max_429_retries:
+                attempt += 1
+                time.sleep(retry_delay)
+                continue
+            raise RuntimeError(f"dev.to API error {e.code}: {e.read().decode()[:400]}") from e
 
 
 def score(post):
@@ -73,7 +84,11 @@ def main():
     if not key:
         sys.exit("ERROR: DEV_TO_API not set — add it to .env next to this script")
     tags = sys.argv[1:] or DEFAULT_TAGS
-    posts_by_tag = [fetch_tag(t, key) for t in tags]
+    posts_by_tag = []
+    for i, t in enumerate(tags):
+        if i:
+            time.sleep(1)
+        posts_by_tag.append(fetch_tag(t, key))
     ranked = dedupe_and_score(posts_by_tag)
     print(f"{len(ranked)} deduplicated, self-excluded candidates across {len(tags)} tags.")
     for s, title, tag_list, username, url in ranked[:20]:

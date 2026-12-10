@@ -28,13 +28,20 @@ Usage:
         ...
 """
 import json
+import time
 import urllib.error
 import urllib.request
 
 
-def walk_published(key, per_page=30):
+def walk_published(key, per_page=30, max_429_retries=3, retry_delay=35):
     """Yield every published article dict, oldest-pages-last, walking
-    /articles/me/published until a page comes back empty."""
+    /articles/me/published until a page comes back empty.
+
+    Rapid back-to-back page requests (5+ pages for 140+ articles, no
+    delay between them) trip dev.to's rate limit on their own, separately
+    from the 429s the publish step already retries around. Retry a 429'd
+    page request in place rather than raising, so a single multi-page walk
+    doesn't fail outright. See docs/project_notes/issues.md 2026-12-10."""
     page = 1
     while True:
         req = urllib.request.Request(
@@ -42,10 +49,17 @@ def walk_published(key, per_page=30):
         )
         req.add_header("api-key", key)
         req.add_header("User-Agent", "Mozilla/5.0")
-        try:
-            batch = json.load(urllib.request.urlopen(req, timeout=30))
-        except urllib.error.HTTPError as e:
-            raise RuntimeError(f"dev.to API error {e.code}: {e.read().decode()[:400]}") from e
+        attempt = 0
+        while True:
+            try:
+                batch = json.load(urllib.request.urlopen(req, timeout=30))
+                break
+            except urllib.error.HTTPError as e:
+                if e.code == 429 and attempt < max_429_retries:
+                    attempt += 1
+                    time.sleep(retry_delay)
+                    continue
+                raise RuntimeError(f"dev.to API error {e.code}: {e.read().decode()[:400]}") from e
         if not batch:
             return
         yield from batch
@@ -81,6 +95,51 @@ if __name__ == "__main__":
         assert len(got) == 3, got
         assert got[-1]["title"] == "c", got
         assert len(calls) == 3, calls  # stopped only once a page came back empty
+
+        # A 429 on one page retries in place instead of raising.
+        calls.clear()
+        attempts_left = {"n": 2}
+
+        def fake_urlopen_429_then_ok(req, timeout=30):
+            calls.append(req.full_url)
+            if attempts_left["n"] > 0:
+                attempts_left["n"] -= 1
+                raise urllib.error.HTTPError(
+                    req.full_url, 429, "Too Many Requests", {}, io.BytesIO(b"Retry later")
+                )
+            return FakeResp(json.dumps([]).encode())
+
+        urllib.request.urlopen = fake_urlopen_429_then_ok
+        real_sleep, time.sleep = time.sleep, lambda s: None
+        try:
+            got = list(walk_published("fake-key", per_page=2, retry_delay=0))
+        finally:
+            time.sleep = real_sleep
+        assert got == [], got
+        assert len(calls) == 3, calls  # 2 retries + the final success
+        assert attempts_left["n"] == 0, attempts_left
+
+        # A 429 that outlasts max_429_retries still raises.
+        calls.clear()
+
+        def fake_urlopen_always_429(req, timeout=30):
+            calls.append(req.full_url)
+            raise urllib.error.HTTPError(
+                req.full_url, 429, "Too Many Requests", {}, io.BytesIO(b"Retry later")
+            )
+
+        urllib.request.urlopen = fake_urlopen_always_429
+        time.sleep = lambda s: None
+        try:
+            try:
+                list(walk_published("fake-key", max_429_retries=2, retry_delay=0))
+                raise AssertionError("expected RuntimeError")
+            except RuntimeError as e:
+                assert "429" in str(e), e
+        finally:
+            time.sleep = real_sleep
+        assert len(calls) == 3, calls  # initial attempt + 2 retries, then raise
+
         print("selftest ok")
     else:
         sys.exit(__doc__)
