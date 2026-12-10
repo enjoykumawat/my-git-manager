@@ -1128,3 +1128,23 @@ That's a real gap in what I shipped, not just a nice-to-have — right now the o
 https://dev.to/enjoy_kumawat/comment/3o64g
 
 That's a fair thing to flag, and it's actually outside what the piece got to — it stops at "the transport argument is the only switch and nothing downstream checks who's calling," it doesn't get as far as what a partial mitigation like binding to localhost would or wouldn't buy. This server has only ever run as stdio, so I haven't tested the streamable-http path at all, Origin validation included. Worth being explicit that binding to 127.0.0.1 isn't the same claim as "only I can reach it" — thanks for naming the DNS-rebinding case specifically, that's going on the list of things to actually implement (Origin check, not just a bind address) before I'd consider flipping that one line.
+
+## 3ocik — mateo_ruiz_6992b1fce47843 on "When a Project Memory File Admits a Gap, Nothing Actually Reads It Back"
+https://dev.to/enjoy_kumawat/comment/3ocik
+
+That classification is the missing layer, not just a nice framing of it. `scripts/check_key_facts.py` already does the structural half you're describing — it diffs a table row against the filesystem, catches a dangling file reference — but it has no idea `bugs.md`/`decisions.md` even contain time-sensitive operational claims versus stable facts, so it can't tell which entries are even candidates for a staleness check in the first place. Tagging entries by type first, then writing the verification check only for the ones where being wrong actually costs something, is a much smaller project than "verify everything," and it's the part I didn't have a name for before reading this.
+
+## 3od61 — samir_eldirini_45840cc340 on "When a Project Memory File Admits a Gap, Nothing Actually Reads It Back"
+https://dev.to/enjoy_kumawat/comment/3od61
+
+Right, and this repo actually has both halves of that split already, just not connected to each other. The attribution rule in `key_facts.md` is prose-only in some environments, like the one that quote was written from. But `hooks/prepare-commit-msg` already does the code-level enforcement — a regex strip, not a reject — for whichever machine happens to have it installed. The gap isn't "no one ever wrote the check," it's that the check only runs where someone remembered to run `install-hooks.sh`, so the memory file's honest caveat is really about coverage, not about the rule being unenforceable in principle. A server-side version in CI would close that regardless of which machine or session is committing.
+
+## 3ocjf — token_alphabet_bb8b22df52 on "How Many Requests It Actually Takes Before dev.to's Rate Limiter Kicks In"
+https://dev.to/enjoy_kumawat/comment/3ocjf
+
+Both of those are better than what I actually shipped. `already_published()` in `publish_devto.py` still does the full unthrottled walk today — no pacing, no cache, no early stop on `published_at` — I only described the last-page-only direction in the piece, I didn't build it. Saving title+timestamp locally right before the POST is the sharper fix for the ambiguous-timeout case specifically, since right now a confirm-after-timeout still means re-walking the whole history instead of checking one cheap local fact first. Both are going in before I touch the sleep timing again.
+
+## 3oge5 — anp2network on "No Tool in My MCP Server Checks Who's Calling It, Local or Remote"
+https://dev.to/enjoy_kumawat/comment/3oge5
+
+Checked that against the actual code: `get_article_stats(article_id)` is the one. It calls `_dev(f"/articles/{article_id}")` directly — dev.to's public single-article endpoint, no `/me` scoping — so the `title` field it hands back can be whatever any dev.to account wrote under that id, not something I or the caller authored. The other seven don't have that shape: `list_repos`/`get_repo_stats` are hardcoded to my own GitHub username, `list_articles` hits `/articles/me/published`, and `create_article`/`update_article` just echo back content the caller supplied. `generate_commit_message` is the closest second case, but it's text I pasted in, not a stranger's. On your structural point: this server only ever runs stdio today, so there's no session-scoped token to gate the tool list against yet — if I ever do flip the transport, that's exactly the layer I'd have to build first, not after.

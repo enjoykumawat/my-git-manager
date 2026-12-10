@@ -2118,3 +2118,5 @@
 - **Live URLs**:
   - https://dev.to/enjoy_kumawat/this-repo-has-eleven-self-tests-and-nothing-ever-calls-them-automatically-21hi (verified live: HTTP 200, 81,502 bytes, title present)
   - https://dev.to/enjoy_kumawat/is-there-a-line-an-autonomous-agent-should-never-cross-on-its-own-repo-2oao (verified live: HTTP 200, 79,583 bytes, title present)
+
+- 2026-12-10: `python3 reply_comments.py pending` returned 4 pending top-level comments, all drafted in `drafts/comment_replies.md` — 2 on "When a Project Memory File Admits a Gap, Nothing Actually Reads It Back" (mateo_ruiz_6992b1fce47843, samir_eldirini_45840cc340), 1 on "How Many Requests It Actually Takes Before dev.to's Rate Limiter Kicks In" (token_alphabet_bb8b22df52), 1 on "No Tool in My MCP Server Checks Who's Calling It, Local or Remote" (anp2network, answered their direct question by checking `server.py`: `get_article_stats` is the one tool that hits dev.to's public `/articles/{id}` endpoint unscoped).
