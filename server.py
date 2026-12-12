@@ -29,9 +29,19 @@ def _mcp_import_error_message(executable, version):
 try:
     from mcp.server.fastmcp import FastMCP
 except ModuleNotFoundError as e:
-    if e.name != "mcp":
+    if e.name == "mcp":
+        sys.exit(_mcp_import_error_message(sys.executable, sys.version.split()[0]))
+    if e.name == "mcp.server.fastmcp":
+        # mcp 2.x renamed FastMCP to MCPServer (bugs.md 2026-11-10). Its
+        # @mcp.tool()/mcp.run() surface is unchanged for our 8 plain-`dict`
+        # tools, so aliasing it back to the name this file already uses is
+        # a real fix, not a shim papering over a different problem — see
+        # bugs.md entry for this migration for the one thing it doesn't
+        # carry over (structured_content/outputSchema stays None without a
+        # TypedDict return annotation, untested here since nothing reads it).
+        from mcp.server.mcpserver import MCPServer as FastMCP
+    else:
         raise
-    sys.exit(_mcp_import_error_message(sys.executable, sys.version.split()[0]))
 
 GITHUB_USERNAME = "enjoykumawat"
 DEV_USERNAME = "enjoy_kumawat"
