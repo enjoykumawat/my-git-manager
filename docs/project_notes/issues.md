@@ -2204,3 +2204,5 @@
 - **Live URLs**:
   - https://dev.to/enjoy_kumawat/mcpserver-instead-of-fastmcp-what-the-mcp-2x-rename-actually-costs-a-tools-caller-50b3 (verified live: HTTP 200, 94,221 bytes)
   - https://dev.to/enjoy_kumawat/if-you-think-an-agents-runtime-is-mostly-the-model-thinking-time-the-actual-run-oea (verified live: HTTP 200, 84,097 bytes)
+
+- 2026-12-13: 1 reply drafted in `drafts/comment_replies.md` for a comment on "No MCP Tool Gets Called When My Own Scheduled Job Publishes to DEV.to" (1, yangkai).
