@@ -39,7 +39,19 @@ def parse(text):
         for line in fm.strip().splitlines():
             if ":" in line:
                 k, v = line.split(":", 1)
-                meta[k.strip().lower()] = v.strip()
+                # YAML-style frontmatter quotes a value when it contains a
+                # colon or other special character (`title: "Eleven
+                # Malformed MCP Calls: What Pydantic..."`), but unlike
+                # load_env()'s .env parser above, this loop never stripped
+                # the quote marks back off — they were sent to DEV.to as
+                # literal characters in the title. Confirmed live: 5 of the
+                # last 10 published titles carry a leading/trailing `"`
+                # that was never part of the intended title, which also
+                # corrupted scripts/check_title_structure.py's shape
+                # classification for hard rule 2 (misclassified as
+                # "quoted" instead of the title's real shape). See
+                # docs/project_notes/bugs.md 2026-12-14.
+                meta[k.strip().lower()] = v.strip().strip('"').strip("'")
         body = body.lstrip("\n")
     # strip a leading H1 — dev.to uses the title field separately
     lines = body.splitlines()
@@ -183,6 +195,12 @@ if __name__ == "__main__":
         assert b == "hello", repr(b)
         m2, b2 = parse("# Only H1\nbody")  # no frontmatter
         assert m2["title"] == "Only H1" and b2 == "body", (m2, b2)
+
+        # Quoted frontmatter value must not leak literal quote marks into
+        # the title DEV.to receives — see docs/project_notes/bugs.md
+        # 2026-12-14.
+        m3, _ = parse('---\ntitle: "A Title: With a Colon"\n---\nbody')
+        assert m3["title"] == "A Title: With a Colon", m3
 
         # The 2026-08-06 fix (unclosed '---' frontmatter raising a clean
         # ValueError instead of a bare unpack error) and the 2026-08-08 fix

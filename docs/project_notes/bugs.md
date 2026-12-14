@@ -5,6 +5,15 @@ Each entry: date, issue, root cause, solution, prevention.
 
 ---
 
+### 2026-12-14 - `publish_devto.py`'s frontmatter parser never stripped quote marks, so quoted titles published with literal quotes around them
+
+- **Issue**: Checking a candidate title's shape against the live last-10 window (hard rule 2 of the scheduled publishing task) via `scripts/check_title_structure.py` showed 5 of the last 10 published titles classified as `quoted` — far more than expected. Fetching the raw titles directly showed why: titles like `"Eleven Malformed MCP Calls: What Pydantic Validation Actually Catches"` are live on DEV.to with literal leading/trailing `"` characters that were never meant to be part of the title.
+- **Root Cause**: `publish_devto.py`'s `parse()` splits each frontmatter line on `:` and does `meta[k.strip().lower()] = v.strip()` — no quote-stripping. A draft written with YAML-style quoting (`title: "Eleven Malformed MCP Calls: ..."`, needed because the value itself contains a `:`) kept its surrounding quote characters all the way through to the POST body. `load_env()` two functions below strips `'"'`/`"'"` from `.env` values but `parse()` never got the same treatment. Which past drafts used quoted frontmatter was inconsistent (habit, not a rule), so this surfaced as a random-looking 50/50 split in the title-shape history rather than an obvious, always-on bug.
+- **Solution**: `parse()` now does `v.strip().strip('"').strip("'")`, matching `load_env()`'s existing pattern. Added a regression case to `publish_devto.py --selftest` (a frontmatter value containing both a colon and surrounding quotes). Verified: `--selftest` passes.
+- **Prevention**: This also means every prior run's hard-rule-2 "last 10 window" classification for a quoted title was checking the literal-quote artifact, not the title's real grammatical shape — not retroactively corrected (the live record is the published titles themselves), but future runs now get the real shape.
+
+---
+
 ### 2026-12-12 - `server.py` crashed at import under `mcp` 2.x; fixed, and the fix surfaced a second, undocumented behavior change in how tool exceptions reach the caller
 
 - **Issue**: `requirements.txt` pins `mcp[cli]>=1.28.0,<2.0.0` because `mcp` 2.x renamed `FastMCP` to `MCPServer` (bugs.md 2026-11-10), but this sandbox has `mcp==2.3.0` installed and `python3 server.py --selftest` has been crashing at the `from mcp.server.fastmcp import FastMCP` line since at least 2026-12-07's log entry noted it as an open gap, never actually fixed.
