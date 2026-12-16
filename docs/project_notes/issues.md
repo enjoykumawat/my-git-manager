@@ -2285,3 +2285,7 @@
 - **Live URLs**:
   - https://dev.to/enjoy_kumawat/an-if-statement-replaced-an-llm-call-in-my-publishing-pipeline-and-nothing-got-worse-39i0 (verified live: HTTP 200, 86,895 bytes, title present)
   - https://dev.to/enjoy_kumawat/reintroducing-six-realistic-bugs-into-one-working-classifier-one-mutation-at-a-time-57fm (verified live: HTTP 200, 85,277 bytes, title present)
+
+### 2026-12-16 - Comment-reply drafting run
+
+- **Status**: Completed. `reply_comments.py pending` returned 8 new unreplied, undrafted top-level comments across 5 articles. Drafted all 8 into `drafts/comment_replies.md` (no spam/skip cases this run). One comment (hon6, 3pba6) pitched an external tool (Kiteline); reply stays on the technical gap (human-reachable-but-not-synchronous approval) and is noncommittal about the product per standing instruction.

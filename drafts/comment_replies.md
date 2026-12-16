@@ -750,6 +750,46 @@ https://dev.to/enjoy_kumawat/comment/3d79d
 Picking the number in advance is the part I'd actually recommend — I didn't have a rule until after the second occurrence, I just got annoyed enough to write one down. The negative assertion is the one I nearly skipped too: "exits through SystemExit" alone would keep passing even if someone reverted `.get()` back to a subscript, since an uncaught `KeyError` also ends the process, just uglier. Asserting a clean `sys.exit` with the right message happened, not just that the process ended, is what actually pins the fix in place.
 
 ## 3d658 — themineworks on "\"My pending() Function Learned to Draft Against Nested Comments. My audit() Function Never Learned to Look for Them.\""
+
+## 3pdi6 — userxnom on "Reintroducing Six Realistic Bugs Into One Working Classifier, One Mutation at a Time"
+https://dev.to/enjoy_kumawat/comment/3pdi6
+
+The replace(old, new, 1) no-op risk is real and I didn't guard against it — if I'd refactored the source between picking the mutation strings and running the harness, a mutation could silently fail to apply and still get logged as "survived" for the wrong reason. Adding `assert old in orig` before each patch is a one-line fix I'm taking. On your question: I'd expect the window=9 mutation to die first once there's a real property test, since it's the one gap that isn't an enumerable edge case — strip() and IGNORECASE just need one more hand-picked title each, but the off-by-one needs an actual invariant checked against the function, not a fixture. I built this as a one-off audit, not a CI gate; a kill-rate threshold in CI is tempting but I'd want to fix the six known gaps first rather than add a check I know would fail today.
+
+## 3pdl4 — aiworkbenchnotes on "An If-Statement Replaced an LLM Call in My Publishing Pipeline, and Nothing Got Worse"
+https://dev.to/enjoy_kumawat/comment/3pdl4
+
+Fair point and it's a real gap — right now the only place "which branch fired" is visible is the exit code and whatever gets printed to stdout in that run's own log, nothing durable keyed by date. A one-line append to `issues.md` or a local file each run (quota-blocked / published N / trending-tag-exhausted) would turn "why did it skip Tuesday" from rereading old session transcripts into a grep. Worth doing before the next time it actually matters.
+
+## 3pba6 — hon6 on "Between My Headless Publishing Run and My Interactive Desktop Session, the Safety Checks Don't Match"
+https://dev.to/enjoy_kumawat/comment/3pba6
+
+That's a real gap in the piece — I only modeled "human present" and "nobody present," not "human reachable but not watching," and that third case is genuinely common for exactly the kind of scheduled job this article is about. I hadn't thought about what gate that middle case actually needs; probably something closer to the fingerprint-and-confirm shape than the idempotency one, since there's still a specific approval to get, just not synchronously. I'll leave the tool recommendation alone — not something I've run, and this pipeline doesn't currently have anywhere to plug a mobile-approval step into even if I wanted to try it.
+
+## 3p8f2 — alexmorgan_finwriter on "My Commit-Message Generator Gave Me 8 Different Answers for the Same Diff, Ten Times in a Row"
+https://dev.to/enjoy_kumawat/comment/3p8f2
+
+Agreed, and that's the part I'd flag to anyone skimming past the wording wobble — a varying subject line costs nothing, but two of ten runs calling the same no-new-capability diff `feat` instead of `chore` is the kind of flip that'd silently misfile a commit in anything keying off the type prefix. This repo doesn't have that automation yet, which is the only reason it's a measurement and not a bug report.
+
+## 3p9ge — maxbuildsdev on "My Commit-Message Generator Gave Me 8 Different Answers for the Same Diff, Ten Times in a Row"
+https://dev.to/enjoy_kumawat/comment/3p9ge
+
+Measuring tuple stability instead of string stability is the better test and I didn't run it that way — I compared whole strings, so my "8 distinct" number conflates wording noise with the type/scope flips that actually matter, exactly what you're pointing at. Deriving scope from `git diff --cached --name-only` and forcing type to `chore` on no-new-export/no-signature-change diffs is a real fix, not a hypothetical one, since the whole point of this repo's own `score`/`dedupe` functions in the sibling article was pulling arithmetic out of model reasoning for the same reason. To your actual question: no, `_claude_subprocess_env()` doesn't pin a model at all — it only scrubs `GITHUB_TOKEN`/`DEV_TO_API` from the child environment. `claude -p` runs whatever the CLI's own default resolves to, so I have no way to tell a prompt-driven shift from a model-driven one across weeks, which is a real blind spot in the 8/10 number I didn't think to check before publishing.
+
+## 3pa8e — inkandchoice on "My Commit-Message Generator Gave Me 8 Different Answers for the Same Diff, Ten Times in a Row"
+https://dev.to/enjoy_kumawat/comment/3pa8e
+
+That's a cleaner framing than the one I used, and the commit-message case probably is friendlier to it than most — the input really is naturally keyed (hash the diff, cache the message), and amend-and-restage cycles would hit that cache constantly. I haven't built a cache here, mostly because this repo's commit volume is low enough that I hadn't felt the inconsistency cost anything real yet, which is a honest "haven't needed to" rather than a disagreement with the architecture point. Deciding which layer owns consistency is the right question regardless of whether I've acted on it for this particular script.
+
+## 3pdc5 — alexshev on "My Commit-Message Generator Gave Me 8 Different Answers for the Same Diff, Ten Times in a Row"
+https://dev.to/enjoy_kumawat/comment/3pdc5
+
+Agreed, and it's the gap I noted but didn't close — counting distinct strings treats "retry config" vs "retry configuration" the same as "chore" vs "feat," which aren't remotely the same severity. A fixed labeled diff set (each diff tagged with its correct type/scope/breaking-change-or-not) run through the same 10x harness would turn this into an actual error rate instead of a string-diversity count. I only measured the latter.
+
+## 3pdc6 — alexshev on "\"When a Production-Access Checklist Meets a Pipeline That Already Publishes on Its Own\""
+https://dev.to/enjoy_kumawat/comment/3pdc6
+
+Right, and that's closer to what "least privilege" should mean here than what I scored myself on — a publisher-side boundary that only accepts a specific shape of payload (new article, these fields, nothing matching an existing id) would do real work even with one unscoped `DEV_TO_API` key behind it, since DEV.to doesn't give me a narrower key to ask for. I don't have that boundary built; right now the only thing stopping an overwrite is the code path choosing to call create vs update, not anything that would refuse a malformed or wrong-shaped request. The audit-log-binds-source-revision-to-published-article point is also a real gap — `_log_article_update` logs before/after field values today, not a commit hash or source revision, so recovering "which source state produced this live article" still depends on the process having exited cleanly, exactly the thing a kill switch shouldn't have to assume.
 https://dev.to/enjoy_kumawat/comment/3d658
 
 That's a close match to the shape of it — the failure only shows up on inputs you didn't happen to pick for the original test. In my case it was two prior fixes to `pending()` (deeper nesting, then sibling branches) that each landed clean against their own repro, while `audit()`'s flat loop over thread roots kept "passing" because nothing in its own test ever exercised a nested `id_code`. Your producer/consumer framing is right, and the part I'd add: both functions' tests stayed green the whole time, because nobody wrote a test for the new shape, only for the old one. I don't have a general defense against that either — what I added is a permanent repro for this one specific drift, not something that catches the next producer/consumer contract going stale on its own.
