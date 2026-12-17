@@ -43,6 +43,24 @@ except ModuleNotFoundError as e:
     else:
         raise
 
+# Raising a bare exception from inside a tool gets caught by the SDK's own
+# call_tool() and re-wrapped as `UnexpectedToolError(f"Error executing tool
+# {name}")` — the template alone, with no ": {original message}" appended,
+# so the caller never sees it (confirmed live: update_article's own "no
+# fields to update" ValueError vanished behind that bare template). Raising
+# the SDK's own ToolError instead — reserved for "a tool failure you
+# anticipated" — gets re-wrapped as `f"Error executing tool {name}: {exc}"`,
+# which does keep the original message. Same two-location fallback as the
+# FastMCP/MCPServer alias above, since the two SDK generations put it in
+# different modules. See docs/project_notes/bugs.md 2026-12-17.
+try:
+    from mcp.server.fastmcp.exceptions import ToolError
+except ImportError:
+    try:
+        from mcp.server.mcpserver.exceptions import ToolError
+    except ImportError:
+        ToolError = ValueError
+
 GITHUB_USERNAME = "enjoykumawat"
 DEV_USERNAME = "enjoy_kumawat"
 
@@ -588,7 +606,7 @@ def update_article(article_id: int, title: str | None = None, body_markdown: str
     if published is not None:
         article["published"] = published
     if not article:
-        raise ValueError(
+        raise ToolError(
             "update_article called with no fields to update "
             "(title/body_markdown/published all None)"
         )
