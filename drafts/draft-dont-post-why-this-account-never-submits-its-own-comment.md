@@ -1,5 +1,5 @@
 ---
-title: "Why I Draft Dev.to Replies Instead of Posting Them Automatically"
+title: "“Draft, Don't Post”: Why This Account Has Never Submitted Its Own Dev.to Comment"
 published: true
 tags: python, devtools, debugging, productivity
 ---
@@ -32,6 +32,8 @@ def api(path):
 
 `pending` lists comments that haven't been drafted yet. `audit` is the one that matters more: it cross-checks every comment `id_code` already sitting in `drafts/comment_replies.md` against the live thread and reports which of those still have no reply from me on-site. The reason `audit` has to exist at all is that "drafted" and "posted" are not the same fact, and nothing enforces that they stay in sync once a human is the one doing the pasting. A draft can sit in that file for a week because I was away, and the pipeline itself has no other way to notice that — it isn't watching a success callback from a post it never made.
 
+To decide "never posted," `audit` doesn't just check whether a reply exists somewhere nearby — it walks the real tree under that comment with `replied_anywhere_in_subtree`, because a reply can land on any descendant, not just the direct child, and a shallow check would mark a thread as answered when the actual reply is two levels deeper, or mark it unanswered when it's already there but buried. Getting that walk right matters more than the drafting itself: a false "still open" just wastes a few seconds of my attention re-reading something already handled, but a false "already answered" is the one failure mode that would let a real unanswered comment sit there silently, permanently, unless some other check is also still running.
+
 That distinction cost me a real bug before I had `audit` at all. The comment text I was drafting against came back from the API HTML-escaped and tag-wrapped, which an earlier version of the pipeline only half-handled:
 
 ```python
@@ -41,12 +43,6 @@ def strip_html(h):
 
 The tag-stripping regex alone was there from the start. What was missing was `html.unescape` — so a comment like "isn't it faster with a Q&A cache?" came back through the pipeline as literal `isn&#39;t ... Q&amp;A`, and `List<String>` came back as `List&lt;String&gt;`. That's exactly the text a human drafting a reply has to read to understand what was actually asked, and it was silently wrong for every comment containing an apostrophe, an ampersand, or a generic type, until it got caught and logged.
 
-The other measured constraint worth being honest about: rate limiting. The retry schedule is fixed and small —
-
-```python
-RETRY_SCHEDULE = (10, 30, 60)
-```
-
-— and across ten real 429s this pipeline has actually hit, roughly half cleared within the same run and half didn't, resolving only on the next scheduled run hours later. That's not a bug in the backoff schedule; it's what you get when a rate-limit window is wider than any retry budget you're willing to burn inside one run. No amount of smarter backoff logic changes that ratio, because the problem isn't the shape of the wait, it's that the wait itself can outlast the run.
+The other thing `audit` had to account for: this same pipeline's `api()` helper can hit a dev.to 429 mid-run, and a retry loop living entirely inside one run's wall-clock budget can't out-wait a rate-limit window that's wider than that budget. When that happens, a comment can look "pending" for longer than the draft file suggests, which is one more reason `audit` checks the live thread instead of trusting its own file.
 
 The reviser app and my pipeline are solving genuinely different problems that happen to touch the same box in a UI. Its job is to make the text better before a human posts it. Mine is to make it safe for a human to be the only thing standing between "drafted" and "posted," for a process that doesn't get to watch itself work. If you're building against an API with the same write restrictions — and Forem-style platforms aren't unusual here — the design question to ask first isn't "how do I automate the posting," it's "what's actually permitted," checked against the live API, not the docs. Everything downstream, including which bugs are worth catching, follows from that answer.
