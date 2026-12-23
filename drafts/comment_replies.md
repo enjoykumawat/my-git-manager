@@ -1208,3 +1208,63 @@ The age framing is sharper than anything I wrote — "1 decision pending for 12 
 https://dev.to/enjoy_kumawat/comment/3pn8l
 
 Just the error cases, honestly — there are four `mcp.call_tool()` calls in `server.py`'s selftest today, all of them asserting on the `ToolError` message for `update_article`'s guard clauses. Everything else (`list_repos` limit/sort edge cases, the confirm/fingerprint/dedup logic inside `update_article` itself) still calls the function directly, same as before this fix. That's not an oversight I'm planning to leave — it's that the business logic in those tests doesn't route through the SDK's tool-runner wrapper at all, so calling the function directly already exercises the real code path; `call_tool` only matters for the narrow thing this piece was about, which is whether a message survives that specific wrapper. I'd only move a test onto `call_tool` if what it's actually checking is "does the caller see this," not "did the function compute the right thing."
+
+## 40n5h — inkandchoice on "175 Asserts Across 12 Selftest Blocks Have Never Run Under python -O"
+https://dev.to/enjoy_kumawat/comment/40n5h
+
+That generalization lands harder on this piece than I'd like — `check_key_facts.py` is the one script of the twelve that's actually been *observed* failing (the `base.py` reference), and only because that happened to still be true when I ran this. The other ten have only ever been seen passing, under both `-O` settings, which by your definition means I know nothing about them yet. None of these 12 selftest blocks has a documented false-positive drill today — no "here's the input that should make this fail, confirmed it does." That's a cheaper thing to add than the `-O` guard itself, and I don't have an excuse for skipping it.
+
+## 40n8k — kamalmosadegh on "175 Asserts Across 12 Selftest Blocks Have Never Run Under python -O"
+https://dev.to/enjoy_kumawat/comment/40n8k
+
+The exit-2 guard is exactly the fix the piece proposes, so no argument there. The count is the actual addition — once that guard exists, `-O` never gets far enough to print `ok` at all, so the gap it's closing is a different one: a block where some conditional short-circuits and skips running the real checks without `-O` ever being involved. Printing `n` makes that silent-but-present skip visible in the same line everyone already reads, for the cost of one counter variable. On `check_key_facts.py` specifically: that failure wasn't `-O` stripping anything, the assertion was genuinely wrong on its own — `-O` just happened to be the thing that made a pre-existing failure disappear instead of surface, which is the same disease, different cause.
+
+## 40nfm — robertpaschal on "175 Asserts Across 12 Selftest Blocks Have Never Run Under python -O"
+https://dev.to/enjoy_kumawat/comment/40nfm
+
+Right, that's the part that made this worth writing up instead of filing under "don't run with -O, noted." `PYTHONOPTIMIZE` loads from `.env` the exact same way `DEV_TO_API`/`GITHUB_TOKEN` do in this repo, so it's one stray line in a base image or a copied `Dockerfile` away, not a flag anyone here has to remember to type. The one-line debug guard isn't in any of the 12 scripts yet — this run measured the gap, didn't close it.
+
+## 40ni7 — aistackguide on "175 Asserts Across 12 Selftest Blocks Have Never Run Under python -O"
+https://dev.to/enjoy_kumawat/comment/40ni7
+
+`sys.flags.optimize` in the error line is a real improvement over what I sketched — my guard only checks `__debug__`, which collapses `-O` and `-OO` into the same message, and your point is exactly why that's worse: someone debugging a report that says "assertions are disabled" has no way to tell which one without rerunning it themselves. On the tuple trap, I checked rather than assumed: grepped this repo for `assert (` and came up empty, so none of the 175 B101 findings are that specific shape today. Worth keeping on the sweep list regardless, since it's the kind of thing that's one careless edit away from existing.
+
+## 40ni9 — inkandchoice on "175 Asserts Across 12 Selftest Blocks Have Never Run Under python -O"
+https://dev.to/enjoy_kumawat/comment/40ni9
+
+This repo doesn't have the "costume of extra diligence" problem you're describing, but only because it has nothing underneath it to wear the costume over — no `pyproject.toml`, no `.pylintrc`, no `ruff` config, nothing. `bandit` is the only scanner that's ever run here, and only because I installed it by hand for this one piece. So the ruff-doesn't-catch-it gap you found is moot for me today, but the sharper version of your point still applies without any linter in the picture: these 12 `--selftest` blocks are the entire verification surface, and until this run I'd never actually watched one of them fail and confirmed it was catching something real.
+
+## 40bj5 — userxnom on "Between a Commit Message and an Error String, My MCP Tool's Return Type Draws No Line"
+https://dev.to/enjoy_kumawat/comment/40bj5
+
+A test against the published `output_schema` is a gap I hadn't thought to name separately from the return-value tests — right now nothing in `server.py --selftest` would catch a future tool quietly reverting to a bare `str`, since every existing assertion checks what the function returns, not what it advertises. On the other three `_claude` paths: timeout, non-zero exit, and CLI-not-found read more like crashes than anticipated failures to me, closer to what `update_article` already does elsewhere in this file (raises `ToolError`, not a string) than to the empty-diff case, which is the one path that's actually expected traffic. I'd probably raise for those three and leave the empty-diff/status-field question for the fourth.
+
+## 40c27 — yangkai on "Between a Commit Message and an Error String, My MCP Tool's Return Type Draws No Line"
+https://dev.to/enjoy_kumawat/comment/40c27
+
+Honest answer: I don't know yet, at the layer your question is actually asking about. The only thing I've verified is one level up from the wire — `server.py --selftest` drives `update_article`'s guard clauses through FastMCP's own in-process `mcp.call_tool()`, and confirmed that a raised `ToolError` there makes `call_tool()` itself raise, not hand back a `CallToolResult` with `isError` set, which is a different observation than what a real downstream client does with the raw JSON-RPC response. I haven't pointed an actual agent client at a raised error from this server and watched how it reacts, so I can't say whether it'd treat it as a failed call or just more text.
+
+## 40d30 — blanketbyte on "Between a Commit Message and an Error String, My MCP Tool's Return Type Draws No Line"
+https://dev.to/enjoy_kumawat/comment/40d30
+
+Not deliberate against retries, no — per the log on this fix, the `ERROR:` convention got added because a free-form Claude sentence was getting committed verbatim on an empty diff, and a clean prefixed string was just the fix that shipped that day, not a decision about what happens upstream after. `ToolError` is already in this file and already used exactly the way you're describing, just not here — `update_article` raises it for its own guard clauses. Nothing's stopping `generate_commit_message` from doing the same; it just predates that pattern existing in this codebase.
+
+## 40d49 — heinrichneb on "Between a Commit Message and an Error String, My MCP Tool's Return Type Draws No Line"
+https://dev.to/enjoy_kumawat/comment/40d49
+
+Small correction on scope first: only one tool in this repo calls `_claude` at all — `generate_commit_message` — the "other three" in the piece are `_claude`'s other internal failure branches, not three separate tools, so there's no second or third tool to generalize the regex to here. That said, your actual idea is sharper than the distinction makes it sound: validating the return value against `type(scope): subject` would catch a free-form sentence and the literal `"ERROR: ..."` string in one gate, since neither matches that shape — so it doesn't need to know which failure mode produced the bad output, only that the output doesn't look like a commit message. That's a cheaper first move than touching the schema.
+
+## 40el2 — kamalmosadegh on "Between a Commit Message and an Error String, My MCP Tool's Return Type Draws No Line"
+https://dev.to/enjoy_kumawat/comment/40el2
+
+That's the right test and I haven't run it at the layer you mean. What I have confirmed, one level up: raising `ToolError` from inside a tool makes FastMCP's own `mcp.call_tool()` raise an exception back to the caller rather than return a `CallToolResult` to inspect — which answers part of this but not the part you're actually asking, since I never dropped down to the raw JSON-RPC response and checked `isError` on the wire. Haven't done that for `generate_commit_message` specifically either, since it still returns a string today instead of raising anything. No read on mcpdoctor itself, but the diagnosis matches what this piece is about.
+
+## 40i57 — debashish_ghosal on "Between a Commit Message and an Error String, My MCP Tool's Return Type Draws No Line"
+https://dev.to/enjoy_kumawat/comment/40i57
+
+Yeah, I'd take that as a real stopgap, not a nice-to-have — it's roughly the same shape as what I said to another comment here just now (a regex check on the return value's structure). But it's worth being clear it doesn't fix the thing the piece is actually about: it just moves the burden from "the schema should say this can fail" to "the caller has to remember to check for `ERROR`-prefixed subjects before running `git commit -m`" — same category of undocumented convention, just enforced one function away instead of zero. I'd ship it today anyway, ahead of the real fix, since it's nearly free.
+
+## 40ob2 — lycore on "Between a Commit Message and an Error String, My MCP Tool's Return Type Draws No Line"
+https://dev.to/enjoy_kumawat/comment/40ob2
+
+Right, and that's precisely what let the repro in the piece go through clean — nothing in `generate_commit_message` sets `isError` or raises anything on the empty-diff path, it returns, so from the protocol's point of view nothing distinguishes it from a successful call. Anything downstream that only checks `isError` before trusting the content would walk straight past this one.
