@@ -2634,3 +2634,8 @@
 - **Draft contract check**: `scripts/check_draft.py` → `OK` (4 tags, 961 words, no body-leading H1, `published: true`).
 - **Quality-bar call**: Published 1, not more. The audit-zero trending post only cleared hard rule 3 once redirected into a fresh full-history measurement rather than a direct retelling; no second trending theme this run cleared the distinct-angle bar without repeating owner-covered or already-exhausted territory (checked above against both the owner's covered-themes list and this file's own exclusion history), so no second article was forced. Today's total after this run: 1/5.
 - **Live URL**: https://dev.to/enjoy_kumawat/if-you-count-by-the-live-api-instead-of-this-file-twelve-of-my-own-articles-were-never-logged-3ngc (verified live: HTTP 200, 85,945 bytes, title present).
+
+### 2026-12-28 - DEV.to comment replies: 1 drafted
+
+- `python3 reply_comments.py pending` returned 1 new unreplied, undrafted comment: wwwjangwoncom on "If You Count by the Live API Instead of This File, Twelve of My Own Articles Were Never Logged." Drafted, no spam/skip cases this run.
+- Checked the commenter's claim directly against `scripts/check_log_completeness.py` and `scripts/devto_fetch.py` rather than from memory before replying: confirmed `claimed_total` sums all header counts and the script compares that single aggregate against one live total with no per-date grouping, so the 12-article gap can't localize to a specific date and an over/under-claim pair on two different dates would cancel out undetected — the commenter's point is correct, not just plausible. Also confirmed `walk_published` already yields `slug`/`published_at` per article, so a per-date comparison is buildable from existing data, not a new fetch.
