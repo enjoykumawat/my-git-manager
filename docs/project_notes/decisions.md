@@ -116,3 +116,23 @@ drafts/*
 - ✅ `logs/` being untracked is now a documented decision, not a 50-commit-long accident
 - ❌ `update_article` writes made through Claude Desktop still have no record visible to the cloud publishing routine, or to anyone auditing this repo's git history alone — that asymmetry is now honestly scoped, not fixed at the infrastructure level
 - ❌ If `update_article` usage ever grows beyond occasional manual edits, this decision should be revisited — the "effectively no reader" premise is what makes local-only acceptable, same as ADR-005's original (later corrected) reasoning for `drafts/`
+
+### ADR-007: DEV.to publishing stays automatic, disclosed with `#abotwrotethis` (2027-01-01)
+
+**Context:**
+- On 2026-12-27 Claude Code's auto-mode safety classifier refused `publish_devto.py`, citing "Deception or Mistreatment of Humans": undisclosed AI-authored first-person articles published at scale under a real name. Every run from the second run of 2026-12-29 through 2027-01-01 held at 0 published, waiting for an owner decision (issues.md).
+- DEV's guidelines (https://dev.to/guidelines-for-ai-assisted-articles-on-dev, read 2027-01-01) require AI-generated or AI-assisted articles to be disclosed in the post, by the `#abotwrotethis` tag or a disclaimer, and checked for factual accuracy before publishing.
+
+**Decision:** The owner reviewed the 2026-12-27 refusal and the holds on 2027-01-01 and chose to keep publishing automatic under their own name, taking full responsibility for the content, with every new article disclosed by the `abotwrotethis` tag. This answers the open question the held runs were waiting on.
+
+**Alternatives Considered:**
+- Drafts as PRs with owner approval per article → not chosen: the owner wants it automatic
+- Disclaimer line in the article body → not chosen: the owner preferred DEV's own tag
+- Leave the routine on hold → not chosen
+
+**Consequences:**
+- ✅ Runs no longer hold over the disclosure question
+- ✅ `abotwrotethis` goes first in `tags:`, leaving 3 topic tags (`publish_devto.py` silently drops anything after the 4th)
+- ❌ No human reviews an article before it is live, so each run must check its own factual claims
+- ❌ This does not override a permission denial: if a publish is refused again, the run logs it and stops, without retrying another way
+- ❌ Articles published before this decision are not covered and remain untagged
